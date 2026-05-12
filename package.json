@@ -1,0 +1,12 @@
+{
+  "name": "order-print-manager",
+  "version": "1.0.0",
+  "description": "订单生产打印管理系统 - 文件存储版",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0"
+  }
+}

@@ -100,6 +100,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei
 .sort-chip{display:flex;align-items:center;gap:4px;font-size:11px;color:#666;cursor:pointer;padding:4px 8px;border-radius:4px;border:1px solid #e8e8e8;background:#fff}
 .sort-chip:hover{background:#f5f5f5}
 .qty-badge{display:inline-block;background:#e3f2fd;color:#1565c0;border-radius:3px;padding:1px 5px;font-size:11px;font-weight:500}
+.mat-checkboxes{display:flex;flex-wrap:wrap;gap:4px;padding:4px 0}
+.mat-checkboxes label{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:3px 8px;border:1px solid #e0e0e0;border-radius:4px;cursor:pointer;transition:all .15s;user-select:none}
+.mat-checkboxes label:has(input:checked){background:#e3f2fd;border-color:#1976d2;color:#1976d2}
+.mat-checkboxes input[type=checkbox]{margin:0;accent-color:#1976d2}
 .mat-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;border:1px solid #e8e8e8;background:#fafafa;transition:background .15s}
 .mat-item:hover{background:#f0f0f0}
 .mat-item .idx{width:20px;height:20px;border-radius:50%;background:#e3f2fd;color:#1565c0;font-size:11px;font-weight:500;display:flex;align-items:center;justify-content:center;flex-shrink:0}
@@ -484,7 +488,7 @@ function addMaterialOption(){
 
 function removeMaterialOption(index){
   const name = materialOptions[index];
-  const inUse = productionSpecs.some(p=>p.discs.some(d=>d.material===name));
+  const inUse = productionSpecs.some(p=>p.discs.some(d=>d.materials?.includes(name)));
   const msg = inUse
     ? `确认删除耗材"${name}"？该耗材正在被规格使用，删除后相关配置中的耗材将保留文本但不再匹配下拉选项。`
     : `确认删除耗材"${name}"？`;
@@ -548,7 +552,7 @@ function renderTable(){
       <td style="font-weight:500;color:#333">${r.discIndex}</td>
       <td>${r.discName||('-')}${urgentTag}</td>
       <td>${r.duration?formatDuration(r.duration):'-'}</td>
-      <td><span class="disc-row-chip">${r.material||'-'}</span></td>
+      <td><span class="disc-row-chip">${r.materials?.join(', ')||'-'}</span></td>
       <td>${craftTag}</td>
       <td style="font-size:11px;white-space:nowrap">${timeStr}</td>
       <td style="font-size:11px;color:#888;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.remark||''}">${r.remark||'-'}</td>
@@ -702,7 +706,7 @@ function processRows(rows){
             rowId:`${orderNo}_d${di}_q${q}_${Date.now()}`,
             orderNo, productCode:code, productName:spec.name||'',
             qty, discIndex:`第${di+1}盘`, discName:disc.name||`盘${di+1}`,
-            duration:disc.duration||0, material:disc.material||'', craft:disc.craft||'单色',
+            duration:disc.duration||0, materials:disc.materials||[], craft:disc.craft||'单色',
             orderTime, remark, urgent:isUrgent, status:'pending'
           });
         }
@@ -712,7 +716,7 @@ function processRows(rows){
         rowId:`${orderNo}_q0_${Date.now()}`,
         orderNo, productCode:code, productName:'',
         qty, discIndex:'第1盘', discName:'未配置',
-        duration:0, material:'', craft:'',
+        duration:0, materials:[], craft:'',
         orderTime, remark, urgent:isUrgent, status:'pending'
       });
     }
@@ -803,10 +807,10 @@ function addDiscRow(disc){
           <span style="color:#888;font-size:12px">分</span>
         </div>
       </div>
-      <div class="field" style="margin:0"><label>耗材类型</label>
-        <select class="dmat">
-          ${materialOptions.map(m=>`<option ${d.material===m?'selected':''}>${m}</option>`).join('')}
-        </select>
+      <div class="field" style="margin:0"><label>耗材类型（可多选）</label>
+        <div class="mat-checkboxes">
+          ${materialOptions.length ? materialOptions.map(m=>`<label><input type="checkbox" value="${m}" ${d.materials&&d.materials.includes(m)?'checked':''}>${m}</label>`).join('') : '<span style="color:#bbb;font-size:12px">请先在左侧管理耗材类型</span>'}
+        </div>
       </div>
       <div class="field" style="margin:0"><label>工艺</label>
         <select class="dcraft">
@@ -849,7 +853,7 @@ function saveProduct(){
   const discs=[...discEls].map(el=>({
     name:el.querySelector('.dname').value.trim(),
     duration:((parseInt(el.querySelector('.ddur-h').value)||0)*60 + (parseInt(el.querySelector('.ddur-m').value)||0)),
-    material:el.querySelector('.dmat').value,
+    materials:[...el.querySelectorAll('.mat-checkboxes input:checked')].map(cb=>cb.value),
     craft:el.querySelector('.dcraft').value
   }));
   if(!discs.length){alert('至少需要配置一盘');return;}
@@ -889,7 +893,7 @@ function exportData(){
     const header=['序号','子订单编号','商家编码','商品名称','购买数量','盘号','盘名称','时长','耗材','工艺','下单时间','备注','状态'];
     const data=[header,...printRows.map((r,i)=>[
       i+1, r.orderNo, r.productCode, r.productName||'', r.qty,
-      r.discIndex, r.discName, r.duration?formatDuration(r.duration):'', r.material, r.craft,
+      r.discIndex, r.discName, r.duration?formatDuration(r.duration):'', r.materials?.join(', ')||'', r.craft,
       r.orderTime ? new Date(r.orderTime).toLocaleString('zh-CN') : '',
       r.remark, STATUS_LABELS[r.status]||r.status
     ])];
@@ -901,7 +905,7 @@ function exportData(){
   } else {
     // 降级 CSV
     const header='序号,子订单编号,商家编码,商品名称,购买数量,盘号,盘名称,时长,耗材,工艺,下单时间,备注,状态';
-    const rows=printRows.map((r,i)=>[i+1,r.orderNo,r.productCode,r.productName||'',r.qty,r.discIndex,r.discName,r.duration?formatDuration(r.duration):'',r.material,r.craft,r.orderTime?new Date(r.orderTime).toLocaleString('zh-CN'):'',r.remark,STATUS_LABELS[r.status]||r.status].join(','));
+    const rows=printRows.map((r,i)=>[i+1,r.orderNo,r.productCode,r.productName||'',r.qty,r.discIndex,r.discName,r.duration?formatDuration(r.duration):'',r.materials?.join(', ')||'',r.craft,r.orderTime?new Date(r.orderTime).toLocaleString('zh-CN'):'',r.remark,STATUS_LABELS[r.status]||r.status].join(','));
     const csv='\uFEFF'+[header,...rows].join('\n');
     const a=document.createElement('a');
     a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
@@ -920,24 +924,36 @@ document.addEventListener('DOMContentLoaded', async ()=>{
       api('GET','/api/imported')
     ]);
     productionSpecs = specs;
+    // 数据迁移：material(string) → materials(array)
+    productionSpecs.forEach(p=>{
+      p.discs.forEach(d=>{
+        if(d.material && !d.materials) { d.materials = [d.material]; delete d.material; }
+        if(!d.materials) d.materials = [];
+      });
+    });
     materialOptions = materials;
     printRows = tasks;
+    // 迁移 printRows：material(string) → materials(array)
+    printRows.forEach(r=>{
+      if(r.material && !r.materials) { r.materials = [r.material]; delete r.material; }
+      if(!r.materials) r.materials = [];
+    });
     importedOrderNos = new Set(imported);
 
     // 预设示例规格（首次无数据时）
     if(!productionSpecs.length){
       productionSpecs=[
         {code:'SKU-A001',name:'黑胶唱片A',discs:[
-          {name:'封面盘',duration:45,material:'PLA',craft:'多色'},
-          {name:'内容盘',duration:80,material:'PETG',craft:'单色'}
+          {name:'封面盘',duration:45,materials:['PLA'],craft:'多色'},
+          {name:'内容盘',duration:80,materials:['PETG'],craft:'单色'}
         ]},
         {code:'SKU-B002',name:'纪念碟B',discs:[
-          {name:'主盘',duration:120,material:'树脂',craft:'多色'}
+          {name:'主盘',duration:120,materials:['树脂'],craft:'多色'}
         ]},
         {code:'SKU-C003',name:'手办模型C',discs:[
-          {name:'底座',duration:30,material:'PLA',craft:'单色'},
-          {name:'主体',duration:480,material:'树脂',craft:'多色'},
-          {name:'配件',duration:150,material:'ABS',craft:'混合'}
+          {name:'底座',duration:30,materials:['PLA'],craft:'单色'},
+          {name:'主体',duration:480,materials:['树脂'],craft:'多色'},
+          {name:'配件',duration:150,materials:['ABS'],craft:'混合'}
         ]}
       ];
       save();

@@ -80,7 +80,7 @@ app.put('/api/materials', (req, res) => {
 });
 
 // ─── API：打印任务（CSV 存储）────────────────────────────────────────
-const TASK_HEADER = 'rowId,orderNo,productCode,productName,qty,discIndex,discName,duration,material,craft,orderTime,remark,urgent,status';
+const TASK_HEADER = 'rowId,orderNo,productCode,productName,qty,discIndex,discName,duration,materials,craft,orderTime,remark,urgent,status';
 
 app.get('/api/tasks', (req, res) => {
   const fp = path.join(DATA_DIR, 'print-tasks.csv');
@@ -102,7 +102,7 @@ app.get('/api/tasks', (req, res) => {
       discIndex: cells[5],
       discName: cells[6],
       duration: parseInt(cells[7]) || 0,
-      material: cells[8],
+      materials: cells[8] ? cells[8].split(',') : [],
       craft: cells[9],
       orderTime: parseInt(cells[10]) || 0,
       remark: cells[11],
@@ -120,7 +120,7 @@ app.put('/api/tasks', (req, res) => {
     lines.push([
       csvEscape(t.rowId), csvEscape(t.orderNo), csvEscape(t.productCode),
       csvEscape(t.productName), t.qty, csvEscape(t.discIndex), csvEscape(t.discName),
-      t.duration, csvEscape(t.material), csvEscape(t.craft), t.orderTime,
+      t.duration, csvEscape(t.materials?.join(',') || ''), csvEscape(t.craft), t.orderTime,
       csvEscape(t.remark), t.urgent ? 'true' : 'false', csvEscape(t.status)
     ].join(','));
   }
